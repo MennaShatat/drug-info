@@ -82,8 +82,10 @@ model RefreshToken {
 model Chat {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
-  title     String   @db.VarChar(200)
+  // null until the first question sets it; the frontend shows a localized "New chat".
+  title     String?  @db.VarChar(200)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  // Last activity (new message), not last edit: renaming must not reorder history.
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)

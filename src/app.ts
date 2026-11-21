@@ -7,6 +7,9 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { DisabledGoogleVerifier, GoogleIdTokenVerifier, type GoogleVerifier } from './modules/auth/google.js';
 import { usersRouter } from './modules/users/users.routes.js';
+import { requireAuth } from './middlewares/auth.js';
+import { chatsRouter } from './modules/chats/chats.routes.js';
+import { ChatsService } from './modules/chats/chats.service.js';
 
 export interface AppDeps {
   env: Env;
@@ -45,6 +48,7 @@ export function createApp(deps: AppDeps) {
 
   api.use('/auth', authRouter({ env, db, auth, google }));
   api.use('/users', usersRouter({ db, accessTokens: auth.accessTokens }));
+  api.use('/chats', requireAuth(auth.accessTokens), chatsRouter({ chats: new ChatsService(db) }));
 
   app.use('/api/v1', api);
 

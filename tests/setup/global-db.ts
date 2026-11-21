@@ -45,7 +45,18 @@ export default async function setup(project: TestProject) {
   await pg.createDatabase('dia_test');
 
   const url = `postgresql://postgres:postgres@127.0.0.1:${port}/dia_test`;
-  execSync('npx prisma migrate deploy', { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
+  const env = { ...process.env, DATABASE_URL: url };
+  execSync('npx prisma migrate deploy', { env, stdio: 'pipe' });
+
+  // Fail fast if schema.prisma changed without a matching migration.
+  try {
+    execSync('npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code', { env, stdio: 'pipe' });
+  } catch (error) {
+    const out = String((error as { stdout?: Buffer }).stdout ?? '');
+    await pg.stop();
+    throw new Error(`Migrations are out of sync with prisma/schema.prisma. Create a migration.\n${out}`);
+  }
+
   project.provide('databaseUrl', url);
 
   return async () => {

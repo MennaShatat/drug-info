@@ -1,4 +1,4 @@
-import type { Response } from 'supertest';
+import request, { type Response } from 'supertest';
 import { createApp, type AppDeps } from '../../src/app.js';
 import { parseEnv, type Env } from '../../src/config/env.js';
 import { testDatabaseUrl, useTestDb } from './db.js';
@@ -22,6 +22,18 @@ export function useTestApp(extra: Partial<Omit<AppDeps, 'env' | 'db'>> = {}) {
   const env = testEnv();
   const app = createApp({ env, db, ...extra });
   return { app, db, env };
+}
+
+let userCounter = 0;
+
+/** Registers a fresh user and returns a ready Authorization header value. */
+export async function signUp(app: Parameters<typeof request>[0], name = 'User') {
+  userCounter += 1;
+  const res = await request(app)
+    .post('/api/v1/auth/register')
+    .send({ name, email: `user${userCounter}-${Date.now()}@example.com`, password: 'password-12345' });
+  if (res.status !== 201) throw new Error(`signUp failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return { auth: `Bearer ${res.body.data.accessToken as string}`, userId: res.body.data.user.id as string };
 }
 
 /** Extracts the raw refresh token value from a Set-Cookie header. */
