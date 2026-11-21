@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+const booleanString = z
+  .enum(['true', 'false'])
+  .transform((v) => v === 'true');
+
+const commaList = z
+  .string()
+  .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean));
+
 // Add each new variable here (and in .env.example) in the phase that needs it.
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -7,6 +15,15 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// connection string'),
+
+  // Auth (reference guide, sections 3 and 6.3)
+  JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(15 * 60),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  COOKIE_SECURE: booleanString.default(true),
+
+  // Browser origins allowed to call the API (CORS + Origin check on cookie routes).
+  CORS_ORIGINS: commaList.default(['http://localhost:5173']),
 });
 
 export type Env = z.infer<typeof envSchema>;

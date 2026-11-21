@@ -1,14 +1,11 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { parseEnv } from '../../src/config/env.js';
 import { createPrisma } from '../../src/lib/prisma.js';
-import { testDatabaseUrl, useTestDb } from '../helpers/db.js';
+import { useTestApp } from '../helpers/app.js';
 
 describe('health and fallbacks', () => {
-  const db = useTestDb();
-  const env = parseEnv({ NODE_ENV: 'test', DATABASE_URL: testDatabaseUrl() });
-  const app = createApp({ env, db });
+  const { app, env } = useTestApp();
 
   it('GET /api/v1/health reports ok with a reachable database', async () => {
     const res = await request(app).get('/api/v1/health');

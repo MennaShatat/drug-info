@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EnvValidationError, parseEnv } from '../../src/config/env.js';
 
-const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
+const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db', JWT_SECRET: 'x'.repeat(32) };
 
 describe('parseEnv', () => {
   it('applies defaults', () => {
@@ -19,6 +19,18 @@ describe('parseEnv', () => {
   it('requires a postgresql DATABASE_URL', () => {
     expect(() => parseEnv({})).toThrow(/DATABASE_URL/);
     expect(() => parseEnv({ DATABASE_URL: 'mysql://x' })).toThrow(/DATABASE_URL/);
+  });
+
+  it('requires a long JWT_SECRET and parses auth settings', () => {
+    expect(() => parseEnv({ ...base, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
+    const env = parseEnv({ ...base, COOKIE_SECURE: 'false', CORS_ORIGINS: 'http://a.test, http://b.test' });
+    expect(env).toMatchObject({
+      ACCESS_TOKEN_TTL_SECONDS: 900,
+      REFRESH_TOKEN_TTL_DAYS: 30,
+      COOKIE_SECURE: false,
+      CORS_ORIGINS: ['http://a.test', 'http://b.test'],
+    });
+    expect(parseEnv(base).COOKIE_SECURE).toBe(true);
   });
 
   it('names the variable without echoing its value', () => {

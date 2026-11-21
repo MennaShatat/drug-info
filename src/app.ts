@@ -1,7 +1,11 @@
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import type { Env } from './config/env.js';
 import type { Db } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middlewares/error-handler.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { usersRouter } from './modules/users/users.routes.js';
 
 export interface AppDeps {
   env: Env;
@@ -9,11 +13,13 @@ export interface AppDeps {
 }
 
 export function createApp(deps: AppDeps) {
-  const { db } = deps;
-  const app = express();
+  const { env, db } = deps;
+  const auth = new AuthService(db, env);
 
+  const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
   const api = express.Router();
 
@@ -30,6 +36,9 @@ export function createApp(deps: AppDeps) {
       data: { status, database, uptimeSeconds: Math.round(process.uptime()) },
     });
   });
+
+  api.use('/auth', authRouter({ env, db, auth }));
+  api.use('/users', usersRouter({ db, accessTokens: auth.accessTokens }));
 
   app.use('/api/v1', api);
 
