@@ -17,9 +17,9 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
 }
 
 /** Builds the app against the shared test database. Call at the top of a describe block. */
-export function useTestApp(extra: Partial<Omit<AppDeps, 'env' | 'db'>> = {}) {
+export function useTestApp(extra: Partial<Omit<AppDeps, 'env' | 'db'>> = {}, envOverrides: Record<string, string> = {}) {
   const db = useTestDb();
-  const env = testEnv();
+  const env = testEnv(envOverrides);
   const app = createApp({ env, db, ...extra });
   return { app, db, env };
 }

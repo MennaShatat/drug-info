@@ -9,9 +9,11 @@ const createChatSchema = z.object({ title: titleSchema.optional() });
 const renameChatSchema = z.object({ title: titleSchema });
 
 /** Mount behind requireAuth. */
-export function chatsRouter(deps: { chats: ChatsService }) {
+export function chatsRouter(deps: { chats: ChatsService; messages: Router }) {
   const { chats } = deps;
   const router = Router();
+
+  router.use('/:chatId/messages', deps.messages);
 
   router.post('/', async (req, res) => {
     const { title } = createChatSchema.parse(req.body ?? {});

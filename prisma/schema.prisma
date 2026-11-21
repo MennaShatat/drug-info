@@ -96,13 +96,15 @@ model Chat {
 }
 
 model Message {
-  id        String        @id @default(uuid()) @db.Uuid
-  chatId    String        @map("chat_id") @db.Uuid
-  role      MessageRole
-  content   String        @db.Text
-  language  Language
-  status    MessageStatus
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                   String        @id @default(uuid()) @db.Uuid
+  chatId               String        @map("chat_id") @db.Uuid
+  role                 MessageRole
+  content              String        @db.Text
+  language             Language
+  status               MessageStatus
+  // Assistant messages only: RAG reported it could not ground an answer.
+  insufficientEvidence Boolean       @default(false) @map("insufficient_evidence")
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
 
   chat    Chat            @relation(fields: [chatId], references: [id], onDelete: Cascade)
   sources MessageSource[]

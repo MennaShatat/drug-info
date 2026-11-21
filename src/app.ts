@@ -10,12 +10,18 @@ import { usersRouter } from './modules/users/users.routes.js';
 import { requireAuth } from './middlewares/auth.js';
 import { chatsRouter } from './modules/chats/chats.routes.js';
 import { ChatsService } from './modules/chats/chats.service.js';
+import { messagesRouter } from './modules/messages/messages.routes.js';
+import { MessagesService } from './modules/messages/messages.service.js';
+import { createRagClient } from './modules/rag/index.js';
+import type { RagClient } from './modules/rag/rag.types.js';
 
 export interface AppDeps {
   env: Env;
   db: Db;
   /** Override in tests; defaults to real Google verification (or disabled if no client ID). */
   googleVerifier?: GoogleVerifier;
+  /** Override in tests; defaults to RAG_MODE (mock or http). */
+  ragClient?: RagClient;
 }
 
 export function createApp(deps: AppDeps) {
@@ -48,7 +54,12 @@ export function createApp(deps: AppDeps) {
 
   api.use('/auth', authRouter({ env, db, auth, google }));
   api.use('/users', usersRouter({ db, accessTokens: auth.accessTokens }));
-  api.use('/chats', requireAuth(auth.accessTokens), chatsRouter({ chats: new ChatsService(db) }));
+  const rag = deps.ragClient ?? createRagClient(env);
+  const messages = messagesRouter({
+    messages: new MessagesService(db, rag, env.RAG_CONTEXT_MAX_MESSAGES),
+    maxChars: env.MESSAGE_MAX_CHARS,
+  });
+  api.use('/chats', requireAuth(auth.accessTokens), chatsRouter({ chats: new ChatsService(db), messages }));
 
   app.use('/api/v1', api);
 

@@ -1,9 +1,8 @@
 // Starts a throwaway PostgreSQL (embedded-postgres, no system install needed),
 // applies the real Prisma migrations, and hands the URL to tests via inject().
 import { execSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import type { TestProject } from 'vitest/node';
@@ -26,14 +25,19 @@ function freePort(): Promise<number> {
 }
 
 export default async function setup(project: TestProject) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'dia-pg-'));
+  // Fixed dir, wiped at the start of every run: on Windows the previous run's files can
+  // stay locked for a while after postgres stops, so cleanup at the end is unreliable.
+  const dir = path.resolve('node_modules/.cache/test-postgres');
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  mkdirSync(path.dirname(dir), { recursive: true });
   const port = await freePort();
   const pg = new EmbeddedPostgres({
     databaseDir: dir,
     user: 'postgres',
     password: 'postgres',
     port,
-    persistent: false,
+    // We delete the temp dir ourselves (with retries); the library's own cleanup hits EBUSY on Windows.
+    persistent: true,
     // Without this, Windows picks WIN1252 and Arabic text cannot be stored.
     initdbFlags: ['--encoding=UTF8', '--locale=C'],
     onLog: () => {},
@@ -61,6 +65,5 @@ export default async function setup(project: TestProject) {
 
   return async () => {
     await pg.stop();
-    rmSync(dir, { recursive: true, force: true });
   };
 }
