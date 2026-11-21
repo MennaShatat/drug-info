@@ -8,6 +8,11 @@ const commaList = z
   .string()
   .transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean));
 
+/** `FOO=` in a .env file means "not set". */
+function optionalString<T extends z.ZodType<string>>(schema: T) {
+  return z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+}
+
 // Add each new variable here (and in .env.example) in the phase that needs it.
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -23,18 +28,25 @@ const envSchema = z.object({
   COOKIE_SECURE: booleanString.default(true),
 
   // Google sign-in (Web OAuth client ID). Optional: /auth/google answers 503 until it is set.
-  GOOGLE_CLIENT_ID: z.preprocess(
-    (v) => (v === '' ? undefined : v),
-    z.string().regex(/\.apps\.googleusercontent\.com$/, 'must end with .apps.googleusercontent.com').optional(),
+  GOOGLE_CLIENT_ID: optionalString(
+    z.string().regex(/\.apps\.googleusercontent\.com$/, 'must end with .apps.googleusercontent.com'),
   ),
 
   // RAG service (reference guide, section 7). "mock" until the RAG contract is confirmed.
   RAG_MODE: z.enum(['mock', 'http']).default('mock'),
+  RAG_BASE_URL: optionalString(z.url({ protocol: /^https?$/ })),
+  // Auth scheme is still pending with the RAG team; sent as a Bearer token when set.
+  RAG_API_KEY: optionalString(z.string().min(1)),
+  RAG_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
   RAG_CONTEXT_MAX_MESSAGES: z.coerce.number().int().min(0).max(50).default(10),
   MESSAGE_MAX_CHARS: z.coerce.number().int().min(1).max(20_000).default(2000),
 
   // Browser origins allowed to call the API (CORS + Origin check on cookie routes).
   CORS_ORIGINS: commaList.default(['http://localhost:5173']),
+}).superRefine((env, ctx) => {
+  if (env.RAG_MODE === 'http' && !env.RAG_BASE_URL) {
+    ctx.addIssue({ code: 'custom', path: ['RAG_BASE_URL'], message: 'is required when RAG_MODE=http' });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

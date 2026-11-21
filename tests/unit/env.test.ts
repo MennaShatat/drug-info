@@ -39,6 +39,17 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, GOOGLE_CLIENT_ID: 'not-a-client-id' })).toThrow(/GOOGLE_CLIENT_ID/);
   });
 
+  it('requires RAG_BASE_URL only when RAG_MODE=http', () => {
+    expect(parseEnv(base).RAG_MODE).toBe('mock');
+    expect(() => parseEnv({ ...base, RAG_MODE: 'http' })).toThrow(/RAG_BASE_URL: is required when RAG_MODE=http/);
+    expect(() => parseEnv({ ...base, RAG_MODE: 'http', RAG_BASE_URL: 'ftp://rag' })).toThrow(/RAG_BASE_URL/);
+    expect(parseEnv({ ...base, RAG_MODE: 'http', RAG_BASE_URL: 'http://rag.internal:8000', RAG_API_KEY: '' })).toMatchObject({
+      RAG_BASE_URL: 'http://rag.internal:8000',
+      RAG_API_KEY: undefined,
+      RAG_TIMEOUT_MS: 30_000,
+    });
+  });
+
   it('names the variable without echoing its value', () => {
     try {
       parseEnv({ ...base, NODE_ENV: 'super-secret-value' });
