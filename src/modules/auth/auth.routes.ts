@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type RequestHandler, type Response } from 'express';
 import type { Env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import type { Db } from '../../lib/prisma.js';
@@ -31,29 +31,29 @@ function readRefreshCookie(cookies: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-export function authRouter(deps: { env: Env; db: Db; auth: AuthService; google: GoogleVerifier }) {
-  const { env, db, auth, google } = deps;
+export function authRouter(deps: { env: Env; db: Db; auth: AuthService; google: GoogleVerifier; rateLimit: RequestHandler }) {
+  const { env, db, auth, google, rateLimit } = deps;
   const router = Router();
   const cookieOriginCheck = requireAllowedOrigin(env.CORS_ORIGINS);
 
-  router.post('/register', async (req, res) => {
+  router.post('/register', rateLimit, async (req, res) => {
     const input = registerSchema.parse(req.body);
     sendSession(res, env, await auth.register(input), 201);
   });
 
-  router.post('/login', async (req, res) => {
+  router.post('/login', rateLimit, async (req, res) => {
     const { email, password } = loginSchema.parse(req.body);
     sendSession(res, env, await auth.login(email, password));
   });
 
-  router.post('/google', async (req, res) => {
+  router.post('/google', rateLimit, async (req, res) => {
     const { idToken } = googleLoginSchema.parse(req.body);
     const profile = await google.verify(idToken);
     const { isNewUser, ...session } = await auth.loginWithGoogle(profile);
     sendSession(res, env, session, 200, { isNewUser });
   });
 
-  router.post('/refresh', cookieOriginCheck, async (req, res) => {
+  router.post('/refresh', rateLimit, cookieOriginCheck, async (req, res) => {
     try {
       sendSession(res, env, await auth.refresh(readRefreshCookie(req.cookies)));
     } catch (error) {

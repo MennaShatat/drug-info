@@ -12,6 +12,9 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     JWT_SECRET: 'test-secret-test-secret-test-secret-123',
     COOKIE_SECURE: 'false',
     CORS_ORIGINS: TEST_ORIGIN,
+    LOG_REQUESTS: 'false',
+    RATE_LIMIT_AUTH_PER_15MIN: '1000',
+    RATE_LIMIT_MESSAGES_PER_MIN: '1000',
     ...overrides,
   });
 }

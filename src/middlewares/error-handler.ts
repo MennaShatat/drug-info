@@ -7,7 +7,7 @@ export function notFoundHandler(_req: Request, res: Response) {
 }
 
 /** Last middleware: maps known errors to the standard format and never leaks stack traces. */
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
     res.status(err.status).json(errorBody(err.code, err.message, err.details));
     return;
@@ -26,7 +26,8 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
 
-  console.error(err);
+  console.error(JSON.stringify({ level: 'error', requestId: res.locals.requestId, path: req.originalUrl.split('?')[0], error: String(err) }));
+  if (err instanceof Error && err.stack) console.error(err.stack);
   res.status(500).json(errorBody('INTERNAL_ERROR', 'Unexpected error'));
 }
 

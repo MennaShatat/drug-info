@@ -1,12 +1,12 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { pageQuerySchema, parseId } from '../../lib/pagination.js';
 import { currentUserId } from '../../middlewares/auth.js';
 import { toPublicMessage, toPublicSource, type MessagesService } from './messages.service.js';
 
 /** Mounted at /chats/:chatId/messages (behind requireAuth). */
-export function messagesRouter(deps: { messages: MessagesService; maxChars: number }) {
-  const { messages, maxChars } = deps;
+export function messagesRouter(deps: { messages: MessagesService; maxChars: number; rateLimit: RequestHandler }) {
+  const { messages, maxChars, rateLimit } = deps;
   const router = Router({ mergeParams: true });
 
   const sendSchema = z.object({
@@ -21,7 +21,7 @@ export function messagesRouter(deps: { messages: MessagesService; maxChars: numb
     res.json({ success: true, data: { items: page.items.map(toPublicMessage), nextCursor: page.nextCursor } });
   });
 
-  router.post('/', async (req, res) => {
+  router.post('/', rateLimit, async (req, res) => {
     const chatId = parseId((req.params as Record<string, string>).chatId, 'Chat');
     const { content, language } = sendSchema.parse(req.body);
     const result = await messages.send(currentUserId(req), chatId, content, language, res.locals.requestId as string | undefined);

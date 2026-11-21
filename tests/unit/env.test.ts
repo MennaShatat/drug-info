@@ -9,7 +9,10 @@ describe('parseEnv', () => {
   });
 
   it('coerces PORT from string', () => {
-    expect(parseEnv({ ...base, PORT: '5050', NODE_ENV: 'production' })).toMatchObject({ NODE_ENV: 'production', PORT: 5050 });
+    expect(parseEnv({ ...base, PORT: '5050', NODE_ENV: 'production', CORS_ORIGINS: 'https://app.example' })).toMatchObject({
+      NODE_ENV: 'production',
+      PORT: 5050,
+    });
   });
 
   it.each([['abc'], ['0'], ['70000'], ['3.5']])('rejects invalid PORT %s', (port) => {
@@ -48,6 +51,13 @@ describe('parseEnv', () => {
       RAG_API_KEY: undefined,
       RAG_TIMEOUT_MS: 30_000,
     });
+  });
+
+  it('enforces secure cookies and https origins in production', () => {
+    const prod = { ...base, NODE_ENV: 'production', CORS_ORIGINS: 'https://app.example' };
+    expect(parseEnv(prod).COOKIE_SECURE).toBe(true);
+    expect(() => parseEnv({ ...prod, COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE: must be true in production/);
+    expect(() => parseEnv({ ...prod, CORS_ORIGINS: 'http://app.example' })).toThrow(/CORS_ORIGINS/);
   });
 
   it('names the variable without echoing its value', () => {

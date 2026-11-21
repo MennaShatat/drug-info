@@ -43,7 +43,20 @@ const envSchema = z.object({
 
   // Browser origins allowed to call the API (CORS + Origin check on cookie routes).
   CORS_ORIGINS: commaList.default(['http://localhost:5173']),
+
+  // Operations
+  // Number of reverse proxies in front of the API (0 = direct). Needed for correct client IPs.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+  RATE_LIMIT_AUTH_PER_15MIN: z.coerce.number().int().positive().default(20),
+  RATE_LIMIT_MESSAGES_PER_MIN: z.coerce.number().int().positive().default(20),
+  LOG_REQUESTS: booleanString.default(true),
 }).superRefine((env, ctx) => {
+  if (env.NODE_ENV === 'production' && !env.COOKIE_SECURE) {
+    ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'must be true in production' });
+  }
+  if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.some((o) => !o.startsWith('https://'))) {
+    ctx.addIssue({ code: 'custom', path: ['CORS_ORIGINS'], message: 'must all be https:// in production' });
+  }
   if (env.RAG_MODE === 'http' && !env.RAG_BASE_URL) {
     ctx.addIssue({ code: 'custom', path: ['RAG_BASE_URL'], message: 'is required when RAG_MODE=http' });
   }
