@@ -1,25 +1,28 @@
-import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { AppError } from '../lib/errors.js';
-import type { AccessTokens } from '../modules/auth/tokens.js';
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { AppError } from "../lib/errors.js";
+import type { AccessTokens } from "../modules/auth/tokens.js";
 
 export function requireAuth(tokens: AccessTokens): RequestHandler {
-  return async (req: Request, _res: Response, next: NextFunction) => {
-    const header = req.get('authorization') ?? '';
-    const match = /^Bearer\s+(\S+)$/i.exec(header);
-    const userId = match?.[1] ? await tokens.verify(match[1]) : null;
-    if (!userId) {
-      next(new AppError('UNAUTHORIZED', 'Missing or invalid access token'));
-      return;
-    }
-    req.userId = userId;
-    next();
-  };
+    return async (req: Request, _res: Response, next: NextFunction) => {
+        const header = req.get("authorization") ?? "";
+        const match = /^Bearer\s+(\S+)$/i.exec(header);
+        const userId = match?.[1] ? await tokens.verify(match[1]) : null;
+        if (!userId) {
+            next(
+                new AppError("UNAUTHORIZED", "Missing or invalid access token"),
+            );
+            return;
+        }
+        req.userId = userId;
+        next();
+    };
 }
 
 /** Only call after requireAuth. */
 export function currentUserId(req: Request): string {
-  if (!req.userId) throw new AppError('UNAUTHORIZED', 'Missing or invalid access token');
-  return req.userId;
+    if (!req.userId)
+        throw new AppError("UNAUTHORIZED", "Missing or invalid access token");
+    return req.userId;
 }
 
 /**
@@ -28,12 +31,12 @@ export function currentUserId(req: Request): string {
  * Requests without Origin (curl, Postman, server-to-server) are allowed; SameSite covers them.
  */
 export function requireAllowedOrigin(allowed: string[]): RequestHandler {
-  return (req, _res, next) => {
-    const origin = req.get('origin');
-    if (origin && !allowed.includes(origin)) {
-      next(new AppError('FORBIDDEN', 'Origin not allowed'));
-      return;
-    }
-    next();
-  };
+    return (req, _res, next) => {
+        const origin = req.get("origin");
+        if (origin && !allowed.includes(origin)) {
+            next(new AppError("FORBIDDEN", "Origin not allowed"));
+            return;
+        }
+        next();
+    };
 }
