@@ -32,8 +32,9 @@ function pgCtlPath(): string | undefined {
   const platform = { win32: 'windows', darwin: 'darwin', linux: 'linux' }[process.platform as string];
   if (!platform) return undefined;
   try {
-    const pkg = createRequire(import.meta.url).resolve(`@embedded-postgres/${platform}-${process.arch}/package.json`);
-    const bin = path.join(path.dirname(pkg), 'native', 'bin', process.platform === 'win32' ? 'pg_ctl.exe' : 'pg_ctl');
+    // The package does not export package.json; its main entry is <pkg>/dist/index.js.
+    const entry = createRequire(import.meta.url).resolve(`@embedded-postgres/${platform}-${process.arch}`);
+    const bin = path.join(path.dirname(entry), '..', 'native', 'bin', process.platform === 'win32' ? 'pg_ctl.exe' : 'pg_ctl');
     return existsSync(bin) ? bin : undefined;
   } catch {
     return undefined;

@@ -10,6 +10,7 @@
   },
   "scripts": {
     "postinstall": "prisma generate",
+    "setup": "tsx scripts/setup.ts",
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "db:migrate": "prisma migrate deploy",
