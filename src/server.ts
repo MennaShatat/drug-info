@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { createApp } from './app.js';
 import { EnvValidationError, parseEnv } from './config/env.js';
+import { createPrisma } from './lib/prisma.js';
 
 // Load .env for local development only; real environments inject variables directly.
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -17,9 +18,10 @@ try {
 }
 
 const { PORT, NODE_ENV } = env;
+const db = createPrisma(env.DATABASE_URL);
 
 // Express 5 passes listen errors (e.g. EADDRINUSE) to this callback.
-const server = createApp(env).listen(PORT, (error?: Error) => {
+const server = createApp({ env, db }).listen(PORT, (error?: Error) => {
   if (error) {
     console.error(`Failed to start on port ${PORT}: ${error.message}`);
     process.exit(1);
@@ -29,7 +31,9 @@ const server = createApp(env).listen(PORT, (error?: Error) => {
 
 function shutdown(signal: string) {
   console.log(`${signal} received, shutting down`);
-  server.close(() => process.exit(0));
+  server.close(() => {
+    db.$disconnect().finally(() => process.exit(0));
+  });
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));

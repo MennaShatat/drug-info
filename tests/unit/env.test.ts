@@ -1,22 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { EnvValidationError, parseEnv } from '../../src/config/env.js';
 
+const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
+
 describe('parseEnv', () => {
   it('applies defaults', () => {
-    expect(parseEnv({})).toEqual({ NODE_ENV: 'development', PORT: 4000 });
+    expect(parseEnv(base)).toMatchObject({ NODE_ENV: 'development', PORT: 4000 });
   });
 
   it('coerces PORT from string', () => {
-    expect(parseEnv({ PORT: '5050', NODE_ENV: 'production' })).toEqual({ NODE_ENV: 'production', PORT: 5050 });
+    expect(parseEnv({ ...base, PORT: '5050', NODE_ENV: 'production' })).toMatchObject({ NODE_ENV: 'production', PORT: 5050 });
   });
 
   it.each([['abc'], ['0'], ['70000'], ['3.5']])('rejects invalid PORT %s', (port) => {
-    expect(() => parseEnv({ PORT: port })).toThrow(EnvValidationError);
+    expect(() => parseEnv({ ...base, PORT: port })).toThrow(EnvValidationError);
   });
 
-  it('rejects unknown NODE_ENV and names the variable without its value', () => {
+  it('requires a postgresql DATABASE_URL', () => {
+    expect(() => parseEnv({})).toThrow(/DATABASE_URL/);
+    expect(() => parseEnv({ DATABASE_URL: 'mysql://x' })).toThrow(/DATABASE_URL/);
+  });
+
+  it('names the variable without echoing its value', () => {
     try {
-      parseEnv({ NODE_ENV: 'super-secret-value' });
+      parseEnv({ ...base, NODE_ENV: 'super-secret-value' });
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(EnvValidationError);

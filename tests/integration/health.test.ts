@@ -2,14 +2,26 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { parseEnv } from '../../src/config/env.js';
+import { createPrisma } from '../../src/lib/prisma.js';
+import { testDatabaseUrl, useTestDb } from '../helpers/db.js';
 
 describe('health and fallbacks', () => {
-  const app = createApp(parseEnv({ NODE_ENV: 'test' }));
+  const db = useTestDb();
+  const env = parseEnv({ NODE_ENV: 'test', DATABASE_URL: testDatabaseUrl() });
+  const app = createApp({ env, db });
 
-  it('GET /api/v1/health returns ok', async () => {
+  it('GET /api/v1/health reports ok with a reachable database', async () => {
     const res = await request(app).get('/api/v1/health');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ success: true, data: { status: 'ok' } });
+    expect(res.body).toMatchObject({ success: true, data: { status: 'ok', database: 'ok' } });
+  });
+
+  it('GET /api/v1/health returns 503 when the database is unreachable', async () => {
+    const deadDb = createPrisma('postgresql://nobody:nothing@127.0.0.1:1/none');
+    const res = await request(createApp({ env, db: deadDb })).get('/api/v1/health');
+    expect(res.status).toBe(503);
+    expect(res.body.data).toMatchObject({ status: 'degraded', database: 'unavailable' });
+    await deadDb.$disconnect();
   });
 
   it('unknown route returns standard NOT_FOUND error', async () => {
