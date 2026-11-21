@@ -4,8 +4,9 @@ import { AppError } from '../../lib/errors.js';
 import type { Db } from '../../lib/prisma.js';
 import { currentUserId, requireAllowedOrigin, requireAuth } from '../../middlewares/auth.js';
 import { toPublicUser } from '../users/user.dto.js';
-import { loginSchema, registerSchema } from './auth.schemas.js';
+import { googleLoginSchema, loginSchema, registerSchema } from './auth.schemas.js';
 import type { AuthService, Session } from './auth.service.js';
+import type { GoogleVerifier } from './google.js';
 
 export const REFRESH_COOKIE = 'refresh_token';
 const COOKIE_PATH = '/api/v1/auth';
@@ -30,8 +31,8 @@ function readRefreshCookie(cookies: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-export function authRouter(deps: { env: Env; db: Db; auth: AuthService }) {
-  const { env, db, auth } = deps;
+export function authRouter(deps: { env: Env; db: Db; auth: AuthService; google: GoogleVerifier }) {
+  const { env, db, auth, google } = deps;
   const router = Router();
   const cookieOriginCheck = requireAllowedOrigin(env.CORS_ORIGINS);
 
@@ -43,6 +44,13 @@ export function authRouter(deps: { env: Env; db: Db; auth: AuthService }) {
   router.post('/login', async (req, res) => {
     const { email, password } = loginSchema.parse(req.body);
     sendSession(res, env, await auth.login(email, password));
+  });
+
+  router.post('/google', async (req, res) => {
+    const { idToken } = googleLoginSchema.parse(req.body);
+    const profile = await google.verify(idToken);
+    const { isNewUser, ...session } = await auth.loginWithGoogle(profile);
+    sendSession(res, env, session, 200, { isNewUser });
   });
 
   router.post('/refresh', cookieOriginCheck, async (req, res) => {

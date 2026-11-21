@@ -22,6 +22,12 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   COOKIE_SECURE: booleanString.default(true),
 
+  // Google sign-in (Web OAuth client ID). Optional: /auth/google answers 503 until it is set.
+  GOOGLE_CLIENT_ID: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().regex(/\.apps\.googleusercontent\.com$/, 'must end with .apps.googleusercontent.com').optional(),
+  ),
+
   // Browser origins allowed to call the API (CORS + Origin check on cookie routes).
   CORS_ORIGINS: commaList.default(['http://localhost:5173']),
 });

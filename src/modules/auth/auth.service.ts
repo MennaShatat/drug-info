@@ -2,6 +2,7 @@ import { Prisma, type User } from '../../generated/prisma/client.js';
 import type { Env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import type { Db } from '../../lib/prisma.js';
+import type { GoogleProfile } from './google.js';
 import { burnPasswordCheck, hashPassword, verifyPassword } from './password.js';
 import { AccessTokens, hashRefreshToken, newRefreshToken } from './tokens.js';
 
@@ -66,6 +67,60 @@ export class AuthService {
       throw new AppError('INVALID_CREDENTIALS', 'Invalid email or password');
     }
     return this.startSession(user);
+  }
+
+  /**
+   * Google sign-in (reference guide, section 6.2). Lookup order:
+   * 1. existing Google identity (by `sub`, never by email alone)
+   * 2. existing user with the same email -> link (only because Google verified the email)
+   * 3. otherwise create a Google-only user (no password)
+   */
+  async loginWithGoogle(profile: GoogleProfile, retried = false): Promise<Session & { isNewUser: boolean }> {
+    if (!profile.emailVerified) {
+      throw new AppError('GOOGLE_TOKEN_INVALID', 'Google account email is not verified');
+    }
+
+    const identity = await this.db.authIdentity.findUnique({
+      where: { provider_providerUserId: { provider: 'google', providerUserId: profile.sub } },
+      include: { user: true },
+    });
+    if (identity) return { ...(await this.startSession(identity.user)), isNewUser: false };
+
+    try {
+      const existing = await this.db.user.findUnique({ where: { email: profile.email } });
+      if (existing) {
+        const user = await this.db.$transaction(async (tx) => {
+          await tx.authIdentity.create({ data: { userId: existing.id, provider: 'google', providerUserId: profile.sub } });
+          if (existing.emailVerified) return existing;
+          // Pre-account-takeover defence: an unverified local account may have been
+          // registered by someone else with this email. Google just proved who owns it,
+          // so drop the unverified password and every session created with it.
+          await tx.refreshToken.updateMany({ where: { userId: existing.id, revokedAt: null }, data: { revokedAt: new Date() } });
+          return tx.user.update({ where: { id: existing.id }, data: { emailVerified: true, passwordHash: null } });
+        });
+        return { ...(await this.startSession(user)), isNewUser: false };
+      }
+
+      const user = await this.db.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            name: (profile.name?.trim() || profile.email.split('@')[0] || 'User').slice(0, 100),
+            email: profile.email,
+            emailVerified: true,
+            avatarUrl: profile.picture && profile.picture.length <= 2048 ? profile.picture : null,
+          },
+        });
+        await tx.authIdentity.create({ data: { userId: created.id, provider: 'google', providerUserId: profile.sub } });
+        return created;
+      });
+      return { ...(await this.startSession(user)), isNewUser: true };
+    } catch (error) {
+      // Two simultaneous first sign-ins: the other request won the race, so look again.
+      if (!retried && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        return this.loginWithGoogle(profile, true);
+      }
+      throw error;
+    }
   }
 
   async startSession(user: User): Promise<Session> {

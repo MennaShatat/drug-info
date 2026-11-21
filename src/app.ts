@@ -5,16 +5,22 @@ import type { Db } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middlewares/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { DisabledGoogleVerifier, GoogleIdTokenVerifier, type GoogleVerifier } from './modules/auth/google.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
 export interface AppDeps {
   env: Env;
   db: Db;
+  /** Override in tests; defaults to real Google verification (or disabled if no client ID). */
+  googleVerifier?: GoogleVerifier;
 }
 
 export function createApp(deps: AppDeps) {
   const { env, db } = deps;
   const auth = new AuthService(db, env);
+  const google =
+    deps.googleVerifier ??
+    (env.GOOGLE_CLIENT_ID ? new GoogleIdTokenVerifier(env.GOOGLE_CLIENT_ID) : new DisabledGoogleVerifier());
 
   const app = express();
   app.disable('x-powered-by');
@@ -37,7 +43,7 @@ export function createApp(deps: AppDeps) {
     });
   });
 
-  api.use('/auth', authRouter({ env, db, auth }));
+  api.use('/auth', authRouter({ env, db, auth, google }));
   api.use('/users', usersRouter({ db, accessTokens: auth.accessTokens }));
 
   app.use('/api/v1', api);

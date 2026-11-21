@@ -21,6 +21,10 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+export const googleLoginSchema = z.object({
+  idToken: z.string().min(1).max(4096),
+});
+
 export const updateMeSchema = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),

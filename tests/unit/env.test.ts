@@ -33,6 +33,12 @@ describe('parseEnv', () => {
     expect(parseEnv(base).COOKIE_SECURE).toBe(true);
   });
 
+  it('treats an empty GOOGLE_CLIENT_ID as unset and validates its format', () => {
+    expect(parseEnv({ ...base, GOOGLE_CLIENT_ID: '' }).GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(parseEnv({ ...base, GOOGLE_CLIENT_ID: 'x.apps.googleusercontent.com' }).GOOGLE_CLIENT_ID).toBe('x.apps.googleusercontent.com');
+    expect(() => parseEnv({ ...base, GOOGLE_CLIENT_ID: 'not-a-client-id' })).toThrow(/GOOGLE_CLIENT_ID/);
+  });
+
   it('names the variable without echoing its value', () => {
     try {
       parseEnv({ ...base, NODE_ENV: 'super-secret-value' });
