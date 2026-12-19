@@ -18,6 +18,10 @@ import { MessagesService } from './modules/messages/messages.service.js';
 import { createRagClient } from './modules/rag/index.js';
 import type { RagClient } from './modules/rag/rag.types.js';
 import { usersRouter } from './modules/users/users.routes.js';
+import { ocrRouter } from './modules/ocr/ocr.routes.js';
+import { OcrService } from './modules/ocr/ocr.service.js';
+import { voiceRouter } from './modules/voice/voice.routes.js';
+import { VoiceService } from './modules/voice/voice.service.js';
 
 export interface AppDeps {
   env: Env;
@@ -82,6 +86,25 @@ export function createApp(deps: AppDeps) {
     rateLimit: messageRateLimit(env.RATE_LIMIT_MESSAGES_PER_MIN),
   });
   api.use('/chats', requireAuth(auth.accessTokens), chatsRouter({ chats: new ChatsService(db), messages }));
+
+  api.use(
+  '/ocr',
+  requireAuth(auth.accessTokens),
+  messageRateLimit(env.RATE_LIMIT_MESSAGES_PER_MIN),
+  ocrRouter({ ocr: new OcrService(
+  process.env.GEMINI_API_KEY,
+  process.env.GEMINI_MODEL,
+  process.env.GEMINI_FALLBACK_MODEL,
+) }),
+);
+api.use(
+    '/voice',
+    requireAuth(auth.accessTokens),
+    messageRateLimit(env.RATE_LIMIT_MESSAGES_PER_MIN),
+    voiceRouter({
+      voice: new VoiceService(process.env.VOICE_SERVICE_URL),
+    }),
+  );
 
   app.use('/api/v1', api);
 

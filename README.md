@@ -27,6 +27,7 @@ npm run setup
 ```
 
 أول مرة، `npm run setup` بيعمل ملف `.env` فيه `JWT_SECRET` عشوائي. افتح `.env` وعدّل `DATABASE_URL`، وبعدين شغّل `npm run setup` تاني. المرة دي بيتأكد من:
+
 - الإعدادات
 - الاتصال بقاعدة البيانات
 - إن قاعدة البيانات UTF8 (ضروري للعربي)
@@ -46,16 +47,16 @@ npm run dev
 
 ### Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run setup` | Create `.env`, check DB connection + UTF8, apply migrations |
-| `npm run dev` | Start with auto-reload |
-| `npm run build` / `npm start` | Compile to `dist/` / run compiled build |
-| `npm test` | All tests against a throwaway embedded PostgreSQL (no install needed) |
-| `npm run typecheck` | TypeScript check |
-| `npm run db:migrate` | Apply migrations (production) |
-| `npm run db:migrate:dev` | Create a new migration after editing `prisma/schema.prisma` |
-| `npm run db:status` | Show applied / pending migrations |
+| Command                       | What it does                                                          |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `npm run setup`               | Create `.env`, check DB connection + UTF8, apply migrations           |
+| `npm run dev`                 | Start with auto-reload                                                |
+| `npm run build` / `npm start` | Compile to `dist/` / run compiled build                               |
+| `npm test`                    | All tests against a throwaway embedded PostgreSQL (no install needed) |
+| `npm run typecheck`           | TypeScript check                                                      |
+| `npm run db:migrate`          | Apply migrations (production)                                         |
+| `npm run db:migrate:dev`      | Create a new migration after editing `prisma/schema.prisma`           |
+| `npm run db:status`           | Show applied / pending migrations                                     |
 
 All configuration is documented in [.env.example](.env.example).
 
@@ -68,15 +69,15 @@ Every response carries `X-Request-Id`.
 
 ### Auth
 
-| Method | Route | Body | Returns |
-|---|---|---|---|
-| POST | `/auth/register` | `{ name, email, password (8-128), preferredLanguage? }` | 201 `{ user, accessToken }` + refresh cookie |
-| POST | `/auth/login` | `{ email, password }` | `{ user, accessToken }` + refresh cookie |
-| POST | `/auth/google` | `{ idToken }` (Google Identity Services) | `{ user, accessToken, isNewUser }` + refresh cookie |
-| POST | `/auth/refresh` | — (cookie) | `{ user, accessToken }` + rotated cookie |
-| POST | `/auth/logout` | — (cookie) | `null`, cookie cleared |
-| GET | `/auth/me` | — | `{ user }` |
-| PATCH | `/users/me` | `{ name?, preferredLanguage? }` | `{ user }` |
+| Method | Route            | Body                                                    | Returns                                             |
+| ------ | ---------------- | ------------------------------------------------------- | --------------------------------------------------- |
+| POST   | `/auth/register` | `{ name, email, password (8-128), preferredLanguage? }` | 201 `{ user, accessToken }` + refresh cookie        |
+| POST   | `/auth/login`    | `{ email, password }`                                   | `{ user, accessToken }` + refresh cookie            |
+| POST   | `/auth/google`   | `{ idToken }` (Google Identity Services)                | `{ user, accessToken, isNewUser }` + refresh cookie |
+| POST   | `/auth/refresh`  | — (cookie)                                              | `{ user, accessToken }` + rotated cookie            |
+| POST   | `/auth/logout`   | — (cookie)                                              | `null`, cookie cleared                              |
+| GET    | `/auth/me`       | —                                                       | `{ user }`                                          |
+| PATCH  | `/users/me`      | `{ name?, preferredLanguage? }`                         | `{ user }`                                          |
 
 `user` = `{ id, name, email, emailVerified, avatarUrl, preferredLanguage, hasPassword, createdAt }`.
 
@@ -90,23 +91,23 @@ If that account's email was never verified, its password is removed and its sess
 
 ### Chats
 
-| Method | Route | Body / query | Returns |
-|---|---|---|---|
-| POST | `/chats` | `{ title? }` | 201 `{ chat }` |
-| GET | `/chats` | `?limit=20&cursor=` (limit max 50) | `{ items: chat[], nextCursor }`, newest activity first |
-| GET | `/chats/:chatId` | — | `{ chat }` |
-| PATCH | `/chats/:chatId` | `{ title }` (1-200) | `{ chat }` |
-| DELETE | `/chats/:chatId` | — | `null` (messages deleted too) |
+| Method | Route            | Body / query                       | Returns                                                |
+| ------ | ---------------- | ---------------------------------- | ------------------------------------------------------ |
+| POST   | `/chats`         | `{ title? }`                       | 201 `{ chat }`                                         |
+| GET    | `/chats`         | `?limit=20&cursor=` (limit max 50) | `{ items: chat[], nextCursor }`, newest activity first |
+| GET    | `/chats/:chatId` | —                                  | `{ chat }`                                             |
+| PATCH  | `/chats/:chatId` | `{ title }` (1-200)                | `{ chat }`                                             |
+| DELETE | `/chats/:chatId` | —                                  | `null` (messages deleted too)                          |
 
 `chat` = `{ id, title, createdAt, updatedAt }`. **`title` is `null`** until the first question; show a localized
 "محادثة جديدة / New chat". The first question becomes the title automatically. Renaming does not reorder the list.
 
 ### Messages
 
-| Method | Route | Body / query | Returns |
-|---|---|---|---|
-| GET | `/chats/:chatId/messages` | `?limit=20&cursor=` | `{ items: message[], nextCursor }` |
-| POST | `/chats/:chatId/messages` | `{ content (1-2000), language? ('ar'\|'en') }` | 201 `{ userMessage, assistantMessage, sources, insufficientEvidence }` |
+| Method | Route                     | Body / query                                   | Returns                                                                |
+| ------ | ------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------- |
+| GET    | `/chats/:chatId/messages` | `?limit=20&cursor=`                            | `{ items: message[], nextCursor }`                                     |
+| POST   | `/chats/:chatId/messages` | `{ content (1-2000), language? ('ar'\|'en') }` | 201 `{ userMessage, assistantMessage, sources, insufficientEvidence }` |
 
 `message` = `{ id, role, content, language, status, insufficientEvidence, sources[], createdAt }`;
 `source` = `{ documentId, chunkId, title, sourceUrl, excerpt, relevanceScore }` (`sourceUrl`, `excerpt`, `relevanceScore` may be `null`).
@@ -121,21 +122,28 @@ If that account's email was never verified, its password is removed and its sess
 ### Errors
 
 ```json
-{ "success": false, "error": { "code": "EMAIL_TAKEN", "message": "Email is already registered", "details": null } }
+{
+    "success": false,
+    "error": {
+        "code": "EMAIL_TAKEN",
+        "message": "Email is already registered",
+        "details": null
+    }
+}
 ```
 
 Translate by `code`; `message` is an English developer hint.
 
-| HTTP | code |
-|---|---|
-| 400 | `VALIDATION_ERROR` (`details` = `[{ path, message }]`) |
-| 401 | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `GOOGLE_TOKEN_INVALID`, `REFRESH_TOKEN_INVALID` |
-| 403 | `FORBIDDEN` (request from an origin not in `CORS_ORIGINS`) |
-| 404 | `NOT_FOUND` (also for other users' chats) |
-| 409 | `EMAIL_TAKEN`, `PASSWORD_NOT_SET` (Google-only account), `MESSAGE_IN_PROGRESS` |
-| 429 | `RATE_LIMITED` |
-| 500 | `INTERNAL_ERROR` |
-| 502 / 503 / 504 | `RAG_UNAVAILABLE` / `GOOGLE_AUTH_DISABLED` / `RAG_TIMEOUT` |
+| HTTP            | code                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------- |
+| 400             | `VALIDATION_ERROR` (`details` = `[{ path, message }]`)                                 |
+| 401             | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `GOOGLE_TOKEN_INVALID`, `REFRESH_TOKEN_INVALID` |
+| 403             | `FORBIDDEN` (request from an origin not in `CORS_ORIGINS`)                             |
+| 404             | `NOT_FOUND` (also for other users' chats)                                              |
+| 409             | `EMAIL_TAKEN`, `PASSWORD_NOT_SET` (Google-only account), `MESSAGE_IN_PROGRESS`         |
+| 429             | `RATE_LIMITED`                                                                         |
+| 500             | `INTERNAL_ERROR`                                                                       |
+| 502 / 503 / 504 | `RAG_UNAVAILABLE` / `GOOGLE_AUTH_DISABLED` / `RAG_TIMEOUT`                             |
 
 ### Mock RAG (`RAG_MODE=mock`, default)
 
